@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jenkins Load Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --bg:      #0a0e17;
+            --surface: #111827;
+            --surface2:#1a2436;
+            --border:  #1f2f47;
+            --accent:  #00d4ff;
+            --accent2: #0ea5e9;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger:  #f43f5e;
+            --text:    #e2e8f0;
+            --muted:   #64748b;
+            --mono:    'IBM Plex Mono', monospace;
+            --sans:    'IBM Plex Sans', sans-serif;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: var(--sans);
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .wrapper {
+            position: relative;
+            z-index: 1;
+            max-width: 1500px;
+            margin: 0 auto;
+            padding: 28px 32px;
+        }
+
+        /* ── HEADER ── */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 32px;
+            padding-bottom: 24px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .header-left h1 {
+            font-family: var(--mono);
+            font-size: 1.5rem;
+            font-weight: 600;
+            letter-spacing: -0.5px;
+        }
+
+        .header-left h1 span { color: var(--accent); }
+
+        .header-left p {
+            font-size: 0.8rem;
+            color: var(--muted);
+            margin-top: 4px;
+            font-family: var(--mono);
+        }
+
+        .header-right {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 10px;
+        }
+
+        .connection-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(16,185,129,0.1);
+            border: 1px solid rgba(16,185,129,0.3);
+            color: var(--success);
+            padding: 6px 14px;
+            border-radius: 4px;
+            font-family: var(--mono);
+            font-size: 0.75rem;
+        }
+
+        .connection-badge.error {
+            background: rgba(244,63,94,0.1);
+            border-color: rgba(244,63,94,0.3);
+            color: var(--danger);
+        }
+
+        .pulse {
+            width: 7px; height: 7px;
+            border-radius: 50%;
+            background: var(--success);
+            animation: pulse 2s infinite;
+        }
+
+        .connection-badge.error .pulse { background: var(--danger); animation: none; }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50%       { opacity: 0.3; }
+        }
+
+        .last-refresh { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
+
+        /* ── STAT CARDS ── */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 18px 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-info-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 15px;
+            height: 15px;
+            font-size: 0.75rem;
+            color: var(--muted);
+            cursor: help;
+            border-radius: 50%;
+            transition: color 0.2s;
+            flex-shrink: 0;
+        }
+        .stat-info-icon:hover { color: var(--accent); }
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+            background: var(--accent);
+        }
+
+        .stat-card.warn::before    { background: var(--warning); }
+        .stat-card.danger::before  { background: var(--danger);  }
+        .stat-card.success::before { background: var(--success); }
+        .stat-card.neutral::before { background: var(--muted);   }
+
+        .stat-label {
+            font-family: var(--mono);
+            font-size: 0.65rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+        }
+
+        .stat-value {
+            font-family: var(--mono);
+            font-size: 1.8rem;
+            font-weight: 600;
+            line-height: 1;
+        }
+
+        .stat-value.accent  { color: var(--accent);  }
+        .stat-value.success { color: var(--success);  }
+        .stat-value.danger  { color: var(--danger);   }
+        .stat-value.warning { color: var(--warning);  }
+        .stat-sub { font-size: 0.7rem; color: var(--muted); margin-top: 6px; }
+
+        /* ── SLA CONFIG BAR ── */
+        .sla-config {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            padding: 10px 16px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+        }
+
+        .sla-config-title {
+            font-family: var(--mono);
+            font-size: 0.68rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            white-space: nowrap;
+            border-right: 1px solid var(--border);
+            padding-right: 20px;
+        }
+
+        .sla-field {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .sla-field label {
+            font-family: var(--mono);
+            font-size: 0.7rem;
+            color: var(--text);
+            white-space: nowrap;
+        }
+
+        .sla-field input {
+            width: 74px;
+            padding: 4px 8px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            color: var(--accent);
+            font-family: var(--mono);
+            font-size: 0.75rem;
+            text-align: center;
+            transition: border-color 0.2s;
+        }
+
+        .sla-field input:focus { outline: none; border-color: var(--accent); }
+
+        .sla-apply {
+            margin-left: auto;
+            padding: 5px 14px;
+            font-family: var(--mono);
+            font-size: 0.7rem;
+            background: rgba(0,212,255,0.1);
+            border: 1px solid rgba(0,212,255,0.3);
+            color: var(--accent);
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .sla-apply:hover { background: var(--accent); color: #000; }
+
+        /* ── CONTROLS BAR ── */
+        .controls-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+        }
+
+        .view-toggle {
+            display: flex;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .toggle-btn {
+            padding: 8px 18px;
+            font-family: var(--mono);
+            font-size: 0.75rem;
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            cursor: pointer;
+            transition: all 0.2s;
+            border-right: 1px solid var(--border);
+            white-space: nowrap;
+        }
+
+        .toggle-btn:last-child { border-right: none; }
+        .toggle-btn.active { background: var(--accent); color: #000; font-weight: 600; }
+        .toggle-btn:hover:not(.active) { background: var(--surface2); color: var(--text); }
+
+        .right-controls { display: flex; gap: 10px; align-items: center; }
+
+        .btn {
+            padding: 8px 16px;
+            font-family: var(--mono);
+            font-size: 0.75rem;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+        }
+
+        .btn:hover { border-color: var(--accent); color: var(--accent); }
+
+        .btn-primary {
+            background: var(--accent);
+            color: #000;
+            border-color: var(--accent);
+            font-weight: 600;
+        }
+
+        .btn-primary:hover { background: var(--accent2); border-color: var(--accent2); color: #000; }
+
+        /* ── MAIN TABLE PANEL ── */
+        .panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+            background: var(--surface2);
+        }
+
+        .panel-title {
+            font-family: var(--mono);
+            font-size: 0.8rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .panel-title .view-label {
+            color: var(--accent);
+            font-size: 0.7rem;
+            background: rgba(0,212,255,0.1);
+            border: 1px solid rgba(0,212,255,0.2);
+            padding: 2px 8px;
+            border-radius: 3px;
+        }
+
+        .result-count { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
+        .table-wrap { overflow-x: auto; }
+
+        table { width: 100%; border-collapse: collapse; }
+
+        thead th {
+            padding: 12px 14px;
+            font-family: var(--mono);
+            font-size: 0.63rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--muted);
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+            background: var(--surface2);
+        }
+
+        thead th.sortable { cursor: pointer; user-select: none; }
+        thead th.sortable:hover { color: var(--accent); }
+
+        tbody tr.job-row {
+            border-bottom: 1px solid var(--border);
+            transition: background 0.15s;
+            animation: rowIn 0.3s ease both;
+            cursor: pointer;
+        }
+
+        tbody tr.job-row:hover { background: var(--surface2); }
+
+        @keyframes rowIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        td { padding: 13px 14px; font-size: 0.84rem; vertical-align: middle; }
+
+        .job-name-cell {
+            font-family: var(--mono);
+            font-weight: 600;
+            color: var(--accent);
+            font-size: 0.82rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .expand-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: var(--muted);
+            font-size: 0.7rem;
+            padding: 2px 5px;
+            border-radius: 3px;
+            transition: transform 0.2s, color 0.2s;
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .expand-btn:hover { color: var(--accent); }
+        .expand-btn.open  { color: var(--accent); transform: rotate(90deg); }
+
+        .metric-val { font-family: var(--mono); font-size: 0.82rem; }
+
+        /* Badges */
+        .badge {
+            display: inline-block;
+            padding: 3px 9px;
+            border-radius: 3px;
+            font-family: var(--mono);
+            font-size: 0.72rem;
+            font-weight: 600;
+        }
+
+        .badge-success { background: rgba(16,185,129,0.15); color: var(--success); border: 1px solid rgba(16,185,129,0.3); }
+        .badge-warning { background: rgba(245,158,11,0.15);  color: var(--warning); border: 1px solid rgba(245,158,11,0.3); }
+        .badge-danger  { background: rgba(244,63,94,0.15);   color: var(--danger);  border: 1px solid rgba(244,63,94,0.3);  }
+
+        /* SLA verdict */
+        .sla-pass {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 3px 9px; border-radius: 3px;
+            font-family: var(--mono); font-size: 0.7rem; font-weight: 700;
+            background: rgba(16,185,129,0.12); color: var(--success);
+            border: 1px solid rgba(16,185,129,0.3);
+        }
+
+        .sla-fail {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 3px 9px; border-radius: 3px;
+            font-family: var(--mono); font-size: 0.7rem; font-weight: 700;
+            background: rgba(244,63,94,0.12); color: var(--danger);
+            border: 1px solid rgba(244,63,94,0.3);
+            cursor: help;
+        }
+
+        /* RT colour coding */
+        .rt-good { color: var(--success); font-family: var(--mono); }
+        .rt-warn { color: var(--warning); font-family: var(--mono); }
+        .rt-bad  { color: var(--danger);  font-family: var(--mono); }
+
+        .build-num  { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); }
+        .timestamp  { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); }
+
+        /* ── EXPANDED LABEL DETAIL ROW ── */
+        .detail-row { display: none; }
+        .detail-row.open { display: table-row; }
+
+        .detail-cell { padding: 0 !important; }
+
+        .detail-inner {
+            padding: 14px 20px 18px 48px;
+            background: var(--bg);
+            border-bottom: 2px solid var(--border);
+            animation: slideDown 0.2s ease;
+        }
+
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-4px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .detail-header {
+            font-family: var(--mono);
+            font-size: 0.65rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .detail-header b { color: var(--accent); font-weight: 600; }
+
+        /* Label detail table */
+        .label-table { width: 100%; border-collapse: collapse; }
+
+        .label-table th {
+            font-family: var(--mono);
+            font-size: 0.6rem;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--muted);
+            padding: 6px 10px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+            background: transparent;
+            white-space: nowrap;
+        }
+
+        .label-table td {
+            padding: 9px 10px;
+            border-bottom: 1px solid rgba(31,47,71,0.5);
+            font-family: var(--mono);
+            font-size: 0.74rem;
+            vertical-align: middle;
+        }
+
+        .label-table tr:last-child td { border-bottom: none; }
+        .label-table tr.lbl-fail { background: rgba(244,63,94,0.04); }
+        .label-table tr.lbl-fail:hover { background: rgba(244,63,94,0.08); }
+        .label-table tr.lbl-ok:hover { background: rgba(255,255,255,0.02); }
+
+        .lbl-name {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+        .dot-ok   { background: var(--success); }
+        .dot-fail { background: var(--danger); box-shadow: 0 0 5px var(--danger); }
+
+        /* Response code pills */
+        .rc-pills { display: flex; gap: 4px; flex-wrap: wrap; }
+
+        .rc-pill {
+            font-family: var(--mono);
+            font-size: 0.6rem;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-weight: 600;
+        }
+
+        .rc-2xx { background: rgba(16,185,129,0.15); color: var(--success); }
+        .rc-3xx { background: rgba(0,212,255,0.12);  color: var(--accent);  }
+        .rc-4xx { background: rgba(245,158,11,0.15); color: var(--warning); }
+        .rc-5xx { background: rgba(244,63,94,0.15);  color: var(--danger);  }
+        .rc-unk { background: rgba(100,116,139,0.15);color: var(--muted);   }
+
+        .error-msg {
+            color: var(--danger);
+            font-size: 0.68rem;
+            max-width: 280px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .no-label-data {
+            font-family: var(--mono);
+            font-size: 0.75rem;
+            color: var(--muted);
+            padding: 14px 0;
+            line-height: 1.7;
+        }
+
+        /* ── LOADING / EMPTY STATES ── */
+        .state-row td {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--muted);
+            font-family: var(--mono);
+            font-size: 0.8rem;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 14px; height: 14px;
+            border: 2px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            vertical-align: middle;
+            margin-right: 7px;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── FOOTER ── */
+
+
+        @media (max-width: 1100px) { .stats-grid { grid-template-columns: repeat(3, 1fr); } }
+        @media (max-width: 700px)  {
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+            .wrapper { padding: 16px; }
+            header { flex-direction: column; gap: 16px; }
+            .header-right { align-items: flex-start; }
+        }
+    </style>
+</head>
+<body>
+<div class="wrapper">
+
+    <!-- ── HEADER ── -->
+    <header>
+        <div class="header-left">
+            <h1><span>//</span> JENKINS LOAD DASHBOARD</h1>
+            <p>Taurus · JMeter · SQLite · Flask API :5050</p>
+        </div>
+        <div class="header-right">
+            <div class="connection-badge" id="connectionBadge">
+                <div class="pulse"></div>
+                <span id="connectionText">Connecting...</span>
+            </div>
+            <span class="last-refresh" id="lastRefresh">—</span>
+            <button onclick="fetchAll()" style="
+                margin-left:10px;padding:3px 11px;font-size:0.72rem;
+                background:var(--surface2);border:1px solid var(--border);
+                border-radius:4px;color:var(--text);cursor:pointer;
+                font-family:var(--mono);" title="Refresh data">⟳ Refresh</button>
+        </div>
+    </header>
+
+    <!-- ── STAT CARDS ── -->
+    <div class="stats-grid">
+        <div class="stat-card neutral">
+            <div class="stat-label">Total Jobs</div>
+            <div class="stat-value accent" id="stat-total">--</div>
+            <div class="stat-sub">tracked in DB</div>
+        </div>
+        <div class="stat-card success">
+            <div class="stat-label">Success Jobs</div>
+            <div class="stat-value success" id="stat-success">--</div>
+            <div class="stat-sub">Finished: SUCCESS</div>
+        </div>
+        <div class="stat-card danger">
+            <div class="stat-label" style="display:flex;align-items:center;gap:6px;">
+                Highest Error Rate
+                <span class="stat-info-icon" id="info-high-err" title="">&#9432;</span>
+            </div>
+            <div class="stat-value danger" id="stat-high-err">--</div>
+            <div class="stat-sub" id="stat-high-err-job">&#x2014;</div>
+            <div class="stat-sub" style="color:var(--muted);font-size:0.62rem;margin-top:2px">latest build &middot; per job</div>
+        </div>
+        <div class="stat-card warn">
+            <div class="stat-label" style="display:flex;align-items:center;gap:6px;">
+                Slowest Transaction
+                <span class="stat-info-icon" id="info-slow" title="">&#9432;</span>
+            </div>
+            <div class="stat-value" id="stat-slow">--</div>
+            <div class="stat-sub" id="stat-slow-job">&#x2014;</div>
+            <div class="stat-sub" style="color:var(--muted);font-size:0.62rem;margin-top:2px">latest build &middot; per job</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label" style="display:flex;align-items:center;gap:6px;">
+                Most Failed Transaction
+                <span class="stat-info-icon" id="info-most-fail" title="">&#9432;</span>
+            </div>
+            <div class="stat-value danger" id="stat-most-fail">--</div>
+            <div class="stat-sub" id="stat-most-fail-job">&#x2014;</div>
+            <div class="stat-sub" style="color:var(--muted);font-size:0.62rem;margin-top:2px">latest build &middot; per job</div>
+        </div>
+    </div>
+
+    <!-- ── SLA CONFIG BAR ── -->
+    <div class="sla-config">
+        <span class="sla-config-title">⚙ SLA Thresholds</span>
+        <div class="sla-field">
+            <label>Avg RT ≤</label>
+            <input type="number" id="sla-avg-rt" value="1000" min="0"> ms
+        </div>
+        <div class="sla-field">
+            <label>P95 ≤</label>
+            <input type="number" id="sla-p95" value="2000" min="0"> ms
+        </div>
+        <div class="sla-field">
+            <label>Error Rate ≤</label>
+            <input type="number" id="sla-error" value="1" min="0" max="100" step="0.1"> %
+        </div>
+        <button class="sla-apply" onclick="applySLA()">Apply & Re-evaluate</button>
+    </div>
+
+    <!-- ── CONTROLS ── -->
+    <div class="controls-bar">
+        <div class="view-toggle">
+            <button class="toggle-btn active" onclick="switchView('latest')" id="btn-latest">All Jobs</button>
+            <button class="toggle-btn" onclick="switchView('clean')"  id="btn-clean">✅ Success Jobs</button>
+            <button class="toggle-btn" onclick="switchView('failed')" id="btn-failed">❌ Failed Jobs</button>
+            <button class="toggle-btn" onclick="switchView('peak')"   id="btn-peak">🔥 Peak Load</button>
+        </div>
+        <div class="right-controls">
+            <button class="btn btn-primary" onclick="fetchAll()">
+                <i class="fas fa-sync-alt"></i> Refresh
+            </button>
+        </div>
+    </div>
+
+    <!-- ── MAIN TABLE PANEL ── -->
+    <div class="panel">
+        <div class="panel-header">
+            <div class="panel-title">
+                <i class="fas fa-table"></i>
+                Load Test Results
+                <span class="view-label" id="viewLabel">ALL JOBS</span>
+            </div>
+            <span class="result-count" id="resultCount">— jobs</span>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width:3%"></th>
+                        <th style="width:19%">Job / Application</th>
+                        <th style="width:6%"  class="sortable" onclick="sortTable('build_number')">Build ↕</th>
+                        <th style="width:7%"  class="sortable" onclick="sortTable('concurrency')">Users ↕</th>
+                        <th style="width:9%"  class="sortable" onclick="sortTable('avg_rt')">Avg RT ↕</th>
+                        <th style="width:8%"  class="sortable" onclick="sortTable('p95')">P95 ↕</th>
+                        <th style="width:9%"  class="sortable" onclick="sortTable('throughput')">Throughput ↕</th>
+                        <th style="width:9%"  class="sortable" onclick="sortTable('error_percentage')">Error Rate ↕</th>
+                        <th style="width:8%"  class="sortable" onclick="sortTable('total_requests')">Requests ↕</th>
+                        <th style="width:8%">SLA</th>
+                        <th style="width:14%">Timestamp</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    <tr class="state-row">
+                        <td colspan="11"><span class="spinner"></span>Loading data...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ── FOOTER ── -->
+
+</div>
+
+<script>
+    const API = "http://localhost:5050";
+
+    let currentView = "latest";
+    let currentData = [];
+    let sortKey     = null;
+    let sortAsc     = true;
+
+    // ── SLA helpers ──
+    function getSLA() {
+        return {
+            avg_rt : parseFloat(document.getElementById("sla-avg-rt").value) || 1000,
+            p95    : parseFloat(document.getElementById("sla-p95").value)    || 2000,
+            error  : parseFloat(document.getElementById("sla-error").value)  || 1,
+        };
+    }
+
+    function checkJobSLA(row) {
+        const sla   = getSLA();
+        const fails = [];
+        if (parseFloat(row.avg_rt)           > sla.avg_rt) fails.push(`Avg RT ${row.avg_rt}ms > ${sla.avg_rt}ms`);
+        if (parseFloat(row.p95)              > sla.p95)    fails.push(`P95 ${row.p95}ms > ${sla.p95}ms`);
+        if (parseFloat(row.error_percentage) > sla.error)  fails.push(`Error ${row.error_percentage}% > ${sla.error}%`);
+        return { pass: fails.length === 0, reasons: fails };
+    }
+
+    function slaVerdict(row) {
+        const { pass, reasons } = checkJobSLA(row);
+        if (pass) return `<span class="sla-pass">✔ PASS</span>`;
+        return `<span class="sla-fail" title="${reasons.join(' | ')}">✘ FAIL</span>`;
+    }
+
+    function applySLA() {
+        // Re-render current data with new thresholds
+        // Also clear loaded label panels so SLA re-evaluates on next expand
+        document.querySelectorAll(".detail-inner").forEach(el => {
+            el.dataset.loaded = "";
+        });
+        renderTable(currentData);
+    }
+
+    // ── View switching ──
+    function switchView(view) {
+        currentView = view;
+        ["latest","clean","failed","peak"].forEach(v =>
+            document.getElementById(`btn-${v}`).classList.toggle("active", v === view)
+        );
+        const labels = {
+            latest: "ALL JOBS",
+            clean:  "SUCCESS JOBS",
+            failed: "FAILED JOBS",
+            peak:   "PEAK LOAD"
+        };
+        document.getElementById("viewLabel").textContent = labels[view];
+        fetchTable();
+    }
+
+    // ── Fetch all ──
+    async function fetchAll() {
+        setConnectionState("loading");
+        await Promise.all([fetchStats(), fetchTable()]);
+        document.getElementById("lastRefresh").textContent =
+            "Last refresh: " + new Date().toLocaleTimeString();
+    }
+
+    // ── Stat cards ──
+    async function fetchStats() {
+        try {
+            const res  = await fetch(`${API}/api/stats`);
+            const data = await res.json();
+
+            document.getElementById("stat-total").textContent   = data.total_jobs   || "--";
+            document.getElementById("stat-success").textContent = data.success_jobs || "--";
+
+            // Highest Error Rate card
+            const he = data.highest_error || {};
+            if (he.job_name) {
+                document.getElementById("stat-high-err").textContent     = (he.error_percentage || 0) + "%";
+                document.getElementById("stat-high-err-job").textContent = he.job_name;
+                document.getElementById("info-high-err").title           = `Job: ${he.job_name} | Label: ${he.label_name}`;
+            }
+
+            // Slowest Transaction card
+            const sl = data.slowest_txn || {};
+            if (sl.job_name) {
+                document.getElementById("stat-slow").textContent     = (sl.avg_rt || 0) + " ms";
+                document.getElementById("stat-slow-job").textContent = sl.job_name;
+                document.getElementById("info-slow").title           = `Job: ${sl.job_name} | Label: ${sl.label_name}`;
+            }
+
+            // Most Failed Transaction card
+            const mf = data.most_failed_txn || {};
+            if (mf.job_name) {
+                document.getElementById("stat-most-fail").textContent     = Number(mf.total_fail || 0).toLocaleString() + " fails";
+                document.getElementById("stat-most-fail-job").textContent = mf.job_name;
+                document.getElementById("info-most-fail").title           = `Job: ${mf.job_name} | Label: ${mf.label_name}`;
+            }
+        } catch(e) { console.error("Stats fetch failed", e); }
+    }
+
+    // ── Fetch main table ──
+    async function fetchTable() {
+        setTableLoading();
+        try {
+            let url;
+            if (currentView === "latest") url = `${API}/api/load-summary`;
+            if (currentView === "clean")  url = `${API}/api/load-summary?filter=success`;
+            if (currentView === "failed") url = `${API}/api/load-summary?filter=failed`;
+            if (currentView === "peak")   url = `${API}/api/load-summary/highest-concurrency`;
+
+            const res  = await fetch(url);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            currentData = data;
+            setConnectionState("ok");
+            renderTable(data);
+        } catch(e) {
+            setConnectionState("error");
+            document.getElementById("tableBody").innerHTML =
+                `<tr class="state-row"><td colspan="11" style="color:var(--danger)">
+                    ⚠️ Connection failed — is the Flask API running on port 5050?
+                </td></tr>`;
+        }
+    }
+
+    // ── Render main table rows ──
+    function renderTable(rows) {
+        const tbody = document.getElementById("tableBody");
+        document.getElementById("resultCount").textContent =
+            `${rows.length} job${rows.length !== 1 ? "s" : ""}`;
+
+        if (!rows || rows.length === 0) {
+            const msgs = {
+                latest: "No data found. Trigger a Jenkins build to see results.",
+                clean:  "No success jobs found — all jobs have errors, or no builds triggered yet.",
+                failed: "No failed jobs found. All latest builds are passing! ✅",
+                peak:   "No peak load data found."
+            };
+            tbody.innerHTML = `<tr class="state-row"><td colspan="11">${msgs[currentView]}</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = "";
+
+        rows.forEach((row, i) => {
+            // Highlight SLA-breaching rows in Success Jobs tab
+            // Applied after tr is built below
+            const errVal = parseFloat(row.error_percentage) || 0;
+            const avgRt  = parseFloat(row.avg_rt) || 0;
+            const p95    = parseFloat(row.p95)    || 0;
+            const rowId  = `job-${i}`;
+
+            // Error badge
+            let errBadge;
+            if (errVal === 0)    errBadge = `<span class="badge badge-success">0.00%</span>`;
+            else if (errVal < 5) errBadge = `<span class="badge badge-warning">${errVal.toFixed(2)}%</span>`;
+            else                 errBadge = `<span class="badge badge-danger">${errVal.toFixed(2)}%</span>`;
+
+            // RT colour coding
+            const rtClass  = avgRt < 500 ? "rt-good" : avgRt < 1500 ? "rt-warn" : "rt-bad";
+            const p95Class = p95   < 800 ? "rt-good" : p95   < 2000 ? "rt-warn" : "rt-bad";
+
+            const ts = row.created_at ? row.created_at.replace("T"," ").substring(0,16) : "—";
+
+            // ── JOB ROW ──
+            const tr = document.createElement("tr");
+            tr.className = "job-row";
+            tr.style.animationDelay = `${i * 40}ms`;
+            tr.onclick = (e) => {
+                // Prevent sort-click from toggling expand
+                if (e.target.tagName === "TH") return;
+                toggleDetail(rowId, row.job_name, row.build_number);
+            };
+            tr.innerHTML = `
+                <td style="padding:13px 8px 13px 14px;">
+                    <button class="expand-btn" id="btn-${rowId}" onclick="event.stopPropagation();toggleDetail('${rowId}','${row.job_name}',${row.build_number})">▶</button>
+                </td>
+                <td>
+                    <div class="job-name-cell">
+                        <i class="fas fa-cube" style="color:var(--muted);font-size:0.75rem"></i>
+                        ${row.job_name || "Unknown"}
+                    </div>
+                </td>
+                <td>
+                    <span class="build-num">#${row.build_number || "—"}</span>
+                    ${row.build_status && row.build_status !== 'UNKNOWN' ? `
+                    <span style="
+                        display:inline-block;margin-left:6px;padding:1px 6px;
+                        font-size:0.62rem;font-family:var(--mono);border-radius:3px;
+                        font-weight:700;vertical-align:middle;
+                        background:${row.build_status==='SUCCESS'?'rgba(16,185,129,0.15)':row.build_status==='FAILURE'?'rgba(244,63,94,0.15)':'rgba(245,158,11,0.15)'};
+                        color:${row.build_status==='SUCCESS'?'var(--success)':row.build_status==='FAILURE'?'var(--danger)':'var(--warning)'};
+                        border:1px solid ${row.build_status==='SUCCESS'?'rgba(16,185,129,0.3)':row.build_status==='FAILURE'?'rgba(244,63,94,0.3)':'rgba(245,158,11,0.3)'};
+                    ">${row.build_status}</span>` : ''}
+                </td>
+                <td class="metric-val">${row.concurrency || 0}</td>
+                <td class="${rtClass}">${avgRt} ms</td>
+                <td class="${p95Class}">${p95} ms</td>
+                <td class="metric-val">${parseFloat(row.throughput || 0).toFixed(2)} rps</td>
+                <td>${errBadge}</td>
+                <td class="metric-val">${Number(row.total_requests || 0).toLocaleString()}</td>
+                <td>${slaVerdict(row)}</td>
+                <td class="timestamp">${ts}</td>
+            `;
+            // In Success Jobs tab: highlight + auto-expand rows that breach SLA
+            if (currentView === "clean") {
+                const { pass, reasons } = checkJobSLA(row);
+                if (!pass) {
+                    tr.style.borderLeft = "3px solid var(--warning)";
+                    tr.title = "⚠️ SLA breach — " + reasons.join(" | ");
+                }
+            }
+            tbody.appendChild(tr);
+
+            // ── DETAIL ROW (hidden until expanded) ──
+            const dr = document.createElement("tr");
+            dr.className = "detail-row";
+            dr.id = `detail-${rowId}`;
+            dr.innerHTML = `
+                <td class="detail-cell" colspan="11">
+                    <div class="detail-inner" id="inner-${rowId}">
+                        <div class="detail-header">
+                            Transaction Breakdown · <b>${row.job_name}</b> · Build #${row.build_number}
+                        </div>
+                        <div class="no-label-data">
+                            <span class="spinner"></span> Loading transactions...
+                        </div>
+                    </div>
+                </td>`;
+            tbody.appendChild(dr);
+        });
+    }
+
+    // ── Toggle expand / collapse ──
+    function toggleDetail(rowId, jobName, buildNumber) {
+        const detailRow = document.getElementById(`detail-${rowId}`);
+        const btn       = document.getElementById(`btn-${rowId}`);
+        const isOpen    = detailRow.classList.contains("open");
+
+        if (isOpen) {
+            detailRow.classList.remove("open");
+            btn.classList.remove("open");
+        } else {
+            detailRow.classList.add("open");
+            btn.classList.add("open");
+            loadLabelDetail(rowId, jobName, buildNumber);
+        }
+    }
+
+    // ── Fetch & render per-label breakdown ──
+    async function loadLabelDetail(rowId, jobName, buildNumber) {
+        const inner = document.getElementById(`inner-${rowId}`);
+
+        // Only fetch once — skip if already loaded
+        if (inner.dataset.loaded === "1") return;
+
+        try {
+            const res    = await fetch(`${API}/api/job-labels/${encodeURIComponent(jobName)}/${buildNumber}`);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const labels = await res.json();
+
+            inner.dataset.loaded = "1";
+
+            if (!labels || labels.length === 0) {
+                inner.innerHTML = `
+                    <div class="detail-header">
+                        Transaction Breakdown · <b>${jobName}</b> · Build #${buildNumber}
+                    </div>
+                    <div class="no-label-data">
+                        No transaction data found for this build.<br>
+                        Re-run the Jenkins job to populate transaction data.
+                    </div>`;
+                return;
+            }
+
+            const sla  = getSLA();
+
+            // Count SLA-breaching labels
+            const slaBreaches = labels.filter(lb =>
+                lb.avg_rt > sla.avg_rt || lb.p95 > sla.p95 || lb.error_percentage > sla.error
+            );
+
+            const rowsHtml = labels.map(lb => {
+                const isFail   = lb.total_fail > 0 || lb.error_percentage > 0;
+                const rowClass = isFail ? "lbl-fail" : "lbl-ok";
+                const dotClass = isFail ? "dot-fail" : "dot-ok";
+
+                // Per-label SLA check
+                const lblFails = [];
+                if (lb.avg_rt          > sla.avg_rt) lblFails.push("Avg RT");
+                if (lb.p95             > sla.p95)    lblFails.push("P95");
+                if (lb.error_percentage> sla.error)  lblFails.push("Error%");
+
+                const lblSla = lblFails.length === 0
+                    ? `<span class="sla-pass" style="font-size:0.65rem;padding:2px 7px">✔</span>`
+                    : `<span class="sla-fail" style="font-size:0.65rem;padding:2px 7px" title="${lblFails.join(', ')} breached">✘ ${lblFails.join(', ')}</span>`;
+
+                // Response code pills
+                const rcHtml = Object.entries(lb.response_codes || {})
+                    .map(([code, count]) => {
+                        const cls = code.startsWith("2") ? "rc-2xx"
+                                  : code.startsWith("3") ? "rc-3xx"
+                                  : code.startsWith("4") ? "rc-4xx"
+                                  : code.startsWith("5") ? "rc-5xx" : "rc-unk";
+                        return `<span class="rc-pill ${cls}">${code}:${count}</span>`;
+                    }).join("") || `<span style="color:var(--muted);font-size:0.68rem">—</span>`;
+
+                // Error message
+                const errHtml = lb.sample_errors
+                    ? `<span class="error-msg" title="${lb.sample_errors}">${lb.sample_errors}</span>`
+                    : `<span style="color:var(--muted);font-size:0.68rem">—</span>`;
+
+                const lrtClass  = lb.avg_rt < 500 ? "rt-good" : lb.avg_rt < 1500 ? "rt-warn" : "rt-bad";
+                const lp95Class = lb.p95    < 800 ? "rt-good" : lb.p95    < 2000 ? "rt-warn" : "rt-bad";
+
+                return `
+                    <tr class="${rowClass}">
+                        <td>
+                            <div class="lbl-name">
+                                <div class="dot ${dotClass}"></div>
+                                ${lb.label_name}
+                            </div>
+                        </td>
+                        <td>${lb.total_requests}</td>
+                        <td style="color:var(--success)">${lb.total_succ}</td>
+                        <td style="color:${lb.total_fail > 0 ? 'var(--danger)' : 'var(--muted)'}">
+                            ${lb.total_fail}
+                        </td>
+                        <td>
+                            ${lb.error_percentage > 0
+                                ? `<span class="badge badge-danger">${lb.error_percentage}%</span>`
+                                : `<span class="badge badge-success">0%</span>`}
+                        </td>
+                        <td class="${lrtClass}">${lb.avg_rt} ms</td>
+                        <td style="color:var(--muted);font-family:var(--mono)">${lb.p90} ms</td>
+                        <td class="${lp95Class}">${lb.p95} ms</td>
+                        <td><div class="rc-pills">${rcHtml}</div></td>
+                        <td>${lblSla}</td>
+                        <td>${errHtml}</td>
+                    </tr>`;
+            }).join("");
+
+            const slaPass = slaBreaches.length === 0;
+
+            // Per-breach detail: which label failed which metric
+            const slaBreachRows = slaBreaches.map(lb => {
+                const reasons = [];
+                if (lb.avg_rt          > sla.avg_rt) reasons.push(`Avg RT ${lb.avg_rt}ms &gt; ${sla.avg_rt}ms`);
+                if (lb.p95             > sla.p95)    reasons.push(`P95 ${lb.p95}ms &gt; ${sla.p95}ms`);
+                if (lb.error_percentage> sla.error)  reasons.push(`Error ${lb.error_percentage}% &gt; ${sla.error}%`);
+                return `<div style="display:flex;gap:10px;align-items:baseline;
+                            padding:3px 0;border-bottom:1px solid rgba(245,158,11,0.1)">
+                    <span style="color:var(--warning);min-width:180px;font-weight:600">${lb.label_name}</span>
+                    <span style="color:#bbb">${reasons.join(' &nbsp;·&nbsp; ')}</span>
+                </div>`;
+            }).join('');
+
+            const slaBannerHtml = `
+                <div style="
+                    font-family:var(--mono);font-size:0.72rem;
+                    background:${slaPass?'rgba(16,185,129,0.06)':'rgba(244,63,94,0.06)'};
+                    border:1px solid ${slaPass?'rgba(16,185,129,0.3)':'rgba(244,63,94,0.3)'};
+                    border-radius:6px;padding:10px 16px;margin-bottom:10px;">
+                    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:${slaPass?'0':'8px'}">
+                        <span style="font-size:1.1rem">${slaPass?'✅':'❌'}</span>
+                        <span style="font-weight:700;font-size:0.82rem;
+                              color:${slaPass?'var(--success)':'var(--danger)'}">
+                            JOB SLA: ${slaPass?'PASS':'FAIL'}
+                        </span>
+                        <span style="color:var(--muted)">|</span>
+                        <span style="color:#aaa">Thresholds:</span>
+                        <span style="color:var(--accent)">Avg RT ≤ ${sla.avg_rt}ms</span>
+                        <span style="color:var(--muted)">·</span>
+                        <span style="color:var(--accent)">P95 ≤ ${sla.p95}ms</span>
+                        <span style="color:var(--muted)">·</span>
+                        <span style="color:var(--accent)">Error ≤ ${sla.error}%</span>
+                        ${!slaPass?`<span style="color:var(--muted)">|</span>
+                        <span style="color:var(--warning)">
+                            ⚠️ ${slaBreaches.length} label${slaBreaches.length!==1?'s':''} breaching SLA
+                        </span>`:''}
+                    </div>
+                    ${!slaPass ? `
+                    <div style="margin-top:4px;padding-top:6px;
+                                border-top:1px solid rgba(244,63,94,0.15)">
+                        ${slaBreachRows}
+                    </div>` : ''}
+                </div>`;
+
+            inner.innerHTML = `
+                <div class="detail-header">
+                    Transaction Breakdown · <b>${jobName}</b> · Build #${buildNumber}
+                    &nbsp;·&nbsp; ${labels.length} transaction${labels.length !== 1 ? "s" : ""}
+                </div>
+                ${slaBannerHtml}
+                <table class="label-table">
+                    <thead>
+                        <tr>
+                            <th style="width:16%">Transaction / Label</th>
+                            <th style="width:7%">Total</th>
+                            <th style="width:6%">Pass</th>
+                            <th style="width:6%">Fail</th>
+                            <th style="width:8%">Error %</th>
+                            <th style="width:9%">Avg RT</th>
+                            <th style="width:7%">P90</th>
+                            <th style="width:7%">P95</th>
+                            <th style="width:14%">Response Codes</th>
+                            <th style="width:8%">SLA</th>
+                            <th style="width:12%">Error Message</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rowsHtml}</tbody>
+                </table>`;
+
+        } catch(e) {
+            inner.innerHTML = `
+                <div class="detail-header">Transaction Breakdown · <b>${jobName}</b></div>
+                <div class="no-label-data" style="color:var(--danger)">
+                    ⚠️ Failed to load transaction data — ${e.message}
+                </div>`;
+        }
+    }
+
+    // ── Sort main table ──
+    function sortTable(key) {
+        if (sortKey === key) sortAsc = !sortAsc;
+        else { sortKey = key; sortAsc = true; }
+
+        const sorted = [...currentData].sort((a, b) => {
+            let va = a[key], vb = b[key];
+            if (key === "build_number") { va = parseInt(va); vb = parseInt(vb); }
+            else if (typeof va === "string") { va = va.toLowerCase(); vb = vb.toLowerCase(); }
+            if (va < vb) return sortAsc ? -1 : 1;
+            if (va > vb) return sortAsc ?  1 : -1;
+            return 0;
+        });
+        renderTable(sorted);
+    }
+
+    // ── UI helpers ──
+    function setTableLoading() {
+        document.getElementById("tableBody").innerHTML =
+            `<tr class="state-row"><td colspan="11"><span class="spinner"></span>Fetching data...</td></tr>`;
+    }
+
+    function setConnectionState(state) {
+        const badge = document.getElementById("connectionBadge");
+        const text  = document.getElementById("connectionText");
+        badge.className = "connection-badge" + (state === "error" ? " error" : "");
+        if (state === "ok")      text.textContent = "Connected · localhost:5050";
+        if (state === "error")   text.textContent = "API Unreachable";
+        if (state === "loading") text.textContent = "Connecting...";
+    }
+
+    // No auto-refresh — user clicks ⟳ Refresh button manually
+    document.addEventListener("DOMContentLoaded", fetchAll);
+</script>
+</body>
+</html>

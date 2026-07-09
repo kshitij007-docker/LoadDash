@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Load Test Dashboard — perf_result</title>
+<style>
+  :root {
+    --bg: #0d1117; --surface: #161b22; --surface2: #1c2128;
+    --border: #30363d; --text: #e6edf3; --muted: #7d8590;
+    --accent: #58a6ff; --success: #3fb950; --danger: #f85149;
+    --warning: #d29922; --mono: 'JetBrains Mono', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; }
+  a { color: var(--accent); }
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 18px 24px; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { font-size: 18px; font-weight: 600; color: var(--text); }
+  header span { color: var(--muted); font-size: 12px; }
+  .container { max-width: 1400px; margin: 0 auto; padding: 24px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin-bottom: 24px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+  .card .label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 6px; }
+  .card .value { font-size: 26px; font-weight: 700; font-family: var(--mono); }
+  .card .sub { font-size: 11px; color: var(--muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card .value.danger { color: var(--danger); }
+  .card .value.success { color: var(--success); }
+  .card .value.warning { color: var(--warning); }
+  .card .value.accent { color: var(--accent); }
+  .sla-bar { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 18px; margin-bottom: 24px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  .sla-bar label { font-size: 12px; color: var(--muted); margin-right: 4px; }
+  .sla-bar input { background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 4px 8px; border-radius: 4px; width: 80px; font-size: 13px; font-family: var(--mono); }
+  .sla-bar button { background: var(--accent); color: #000; border: none; padding: 6px 14px; border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: 600; }
+  .sla-bar button:hover { opacity: .85; }
+  .tabs { display: flex; gap: 0; margin-bottom: 18px; border-bottom: 1px solid var(--border); }
+  .tab { padding: 8px 18px; cursor: pointer; font-size: 13px; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .15s; }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab:hover:not(.active) { color: var(--text); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th { background: var(--surface2); color: var(--muted); text-align: left; padding: 10px 12px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; border-bottom: 1px solid var(--border); position: sticky; top: 0; }
+  tbody tr { border-bottom: 1px solid var(--border); cursor: pointer; transition: background .1s; }
+  tbody tr:hover { background: var(--surface2); }
+  tbody tr.expanded { background: var(--surface2); }
+  td { padding: 10px 12px; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 600; font-family: var(--mono); }
+  .pill-2xx { background: rgba(63,185,80,.18); color: var(--success); }
+  .pill-3xx { background: rgba(88,166,255,.18); color: #79c0ff; }
+  .pill-4xx { background: rgba(210,153,34,.18); color: var(--warning); }
+  .pill-5xx { background: rgba(248,81,73,.18); color: var(--danger); }
+  .pill-pass { background: rgba(63,185,80,.18); color: var(--success); }
+  .pill-fail { background: rgba(248,81,73,.18); color: var(--danger); }
+  .pill-unknown { background: rgba(125,133,144,.18); color: var(--muted); }
+  .expand-panel { display: none; background: var(--bg); border-top: 1px solid var(--border); }
+  .expand-panel.open { display: table-row; }
+  .expand-inner { padding: 16px 20px; }
+  .sla-card { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .sla-item { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 10px 14px; font-size: 12px; }
+  .sla-item .metric { color: var(--muted); margin-bottom: 4px; }
+  .sla-item .val { font-family: var(--mono); font-weight: 700; }
+  .sla-item.pass { border-color: rgba(63,185,80,.4); }
+  .sla-item.fail { border-color: rgba(248,81,73,.4); }
+  .tx-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+  .tx-table th { color: var(--muted); text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border); font-size: 11px; text-transform: uppercase; }
+  .tx-table td { padding: 6px 10px; border-bottom: 1px solid rgba(48,54,61,.5); }
+  .tx-table tr:last-child td { border-bottom: none; }
+  .err-txt { color: var(--danger); font-size: 11px; }
+  .info-icon { cursor: help; color: var(--muted); font-size: 11px; vertical-align: super; }
+  .tt { position: relative; display: inline-block; }
+  .tt .tttext { visibility: hidden; background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 11px; white-space: nowrap; position: absolute; z-index: 10; bottom: 130%; left: 50%; transform: translateX(-50%); pointer-events: none; }
+  .tt:hover .tttext { visibility: visible; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+  .status-dot.success { background: var(--success); }
+  .status-dot.failure { background: var(--danger); }
+  .status-dot.unknown { background: var(--muted); }
+  .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .err-pct-high { color: var(--danger); font-weight: 600; }
+  .err-pct-mid { color: var(--warning); }
+  .empty { text-align: center; color: var(--muted); padding: 40px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>⚡ Load Test Dashboard</h1>
+  <span id="gen-time"></span>
+</header>
+
+<script>
+const ALL_JOBS = [{"job":"perf_result","concurrency":100,"avg_rt":13.58,"p95":38.79,"error_pct":2.18,"total":28278,"succ":27661,"fail":617,"build_status":"SUCCESS","labels":[{"label":"View Profile","succ":861,"fail":14,"total":875,"error_pct":1.6,"avg_rt":18.16,"p90":21.79,"p95":23.61,"rc":{"200":861},"errors":"","concurrency":20},{"label":"Search User","succ":872,"fail":23,"total":895,"error_pct":2.57,"avg_rt":2.16,"p90":2.59,"p95":2.81,"rc":{"200":872},"errors":"","concurrency":20},{"label":"Load Dashboard","succ":161,"fail":9,"total":170,"error_pct":5.29,"avg_rt":13.24,"p90":15.89,"p95":17.21,"rc":{"200":161},"errors":"","concurrency":50},{"label":"Load Dashboard_1","succ":976,"fail":14,"total":990,"error_pct":1.41,"avg_rt":23.66,"p90":28.39,"p95":30.76,"rc":{"200":976},"errors":"","concurrency":20},{"label":"Logout","succ":819,"fail":6,"total":825,"error_pct":0.73,"avg_rt":2.42,"p90":2.9,"p95":3.15,"rc":{"200":819},"errors":"","concurrency":50},{"label":"Run As Console","succ":346,"fail":1,"total":347,"error_pct":0.29,"avg_rt":13.48,"p90":16.18,"p95":17.52,"rc":{"200":346},"errors":"","concurrency":1},{"label":"Logout_1","succ":81,"fail":3,"total":84,"error_pct":3.57,"avg_rt":22.78,"p90":27.34,"p95":29.61,"rc":{"200":81},"errors":"","concurrency":100},{"label":"Submit Form","succ":703,"fail":17,"total":720,"error_pct":2.36,"avg_rt":28.22,"p90":33.86,"p95":36.69,"rc":{"200":703},"errors":"","concurrency":50},{"label":"View Profile_1","succ":727,"fail":20,"total":747,"error_pct":2.68,"avg_rt":8.5,"p90":10.2,"p95":11.05,"rc":{"200":727},"errors":"","concurrency":100},{"label":"Load Dashboard_2","succ":493,"fail":8,"total":501,"error_pct":1.6,"avg_rt":5.38,"p90":6.46,"p95":6.99,"rc":{"200":493},"errors":"","concurrency":20},{"label":"View Profile_2","succ":499,"fail":16,"total":515,"error_pct":3.11,"avg_rt":23.81,"p90":28.57,"p95":30.95,"rc":{"200":499},"errors":"","concurrency":10},{"label":"Login","succ":135,"fail":0,"total":135,"error_pct":0.0,"avg_rt":10.26,"p90":12.31,"p95":13.34,"rc":{"302":135},"errors":"","concurrency":20},{"label":"Load Dashboard_3","succ":987,"fail":34,"total":1021,"error_pct":3.33,"avg_rt":4.03,"p90":4.84,"p95":5.24,"rc":{"200":987},"errors":"","concurrency":100},{"label":"View Profile_3","succ":871,"fail":26,"total":897,"error_pct":2.9,"avg_rt":13.11,"p90":15.73,"p95":17.04,"rc":{"200":871},"errors":"","concurrency":100},{"label":"Login_1","succ":96,"fail":3,"total":99,"error_pct":3.03,"avg_rt":7.85,"p90":9.42,"p95":10.21,"rc":{"302":96},"errors":"","concurrency":20},{"label":"View Profile_4","succ":243,"fail":5,"total":248,"error_pct":2.02,"avg_rt":18.92,"p90":22.7,"p95":24.6,"rc":{"200":243},"errors":"","concurrency":10},{"label":"Load Dashboard_4","succ":556,"fail":19,"total":575,"error_pct":3.3,"avg_rt":16.41,"p90":19.69,"p95":21.33,"rc":{"200":556},"errors":"","concurrency":20},{"label":"Submit Form_1","succ":385,"fail":19,"total":404,"error_pct":4.7,"avg_rt":9.49,"p90":11.39,"p95":12.34,"rc":{"200":385},"errors":"","concurrency":1},{"label":"Search User_1","succ":819,"fail":41,"total":860,"error_pct":4.77,"avg_rt":28.32,"p90":33.98,"p95":36.82,"rc":{"200":819},"errors":"","concurrency":1},{"label":"Load Dashboard_5","succ":830,"fail":11,"total":841,"error_pct":1.31,"avg_rt":15.17,"p90":18.2,"p95":19.72,"rc":{"200":830},"errors":"","concurrency":1},{"label":"Login_2","succ":642,"fail":27,"total":669,"error_pct":4.04,"avg_rt":8.72,"p90":10.46,"p95":11.34,"rc":{"302":642},"errors":"","concurrency":5},{"label":"Run As Console_1","succ":416,"fail":3,"total":419,"error_pct":0.72,"avg_rt":11.4,"p90":13.68,"p95":14.82,"rc":{"200":416},"errors":"","concurrency":100},{"label":"Load Dashboard_6","succ":198,"fail":5,"total":203,"error_pct":2.46,"avg_rt":3.16,"p90":3.79,"p95":4.11,"rc":{"200":198},"errors":"","concurrency":5},{"label":"Search User_2","succ":660,"fail":18,"total":678,"error_pct":2.65,"avg_rt":24.38,"p90":29.26,"p95":31.69,"rc":{"200":660},"errors":"","concurrency":10},{"label":"Login_3","succ":872,"fail":0,"total":872,"error_pct":0.0,"avg_rt":22.19,"p90":26.63,"p95":28.85,"rc":{"302":872},"errors":"","concurrency":5},{"label":"Run As Console_2","succ":572,"fail":16,"total":588,"error_pct":2.72,"avg_rt":3.25,"p90":3.9,"p95":4.23,"rc":{"200":572},"errors":"","concurrency":1},{"label":"View Profile_5","succ":233,"fail":2,"total":235,"error_pct":0.85,"avg_rt":25.48,"p90":30.58,"p95":33.12,"rc":{"200":233},"errors":"","concurrency":1},{"label":"Load Dashboard_7","succ":625,"fail":7,"total":632,"error_pct":1.11,"avg_rt":20.24,"p90":24.29,"p95":26.31,"rc":{"200":625},"errors":"","concurrency":10},{"label":"Logout_2","succ":861,"fail":17,"total":878,"error_pct":1.94,"avg_rt":16.69,"p90":20.03,"p95":21.7,"rc":{"200":861},"errors":"","concurrency":1},{"label":"Load Dashboard_8","succ":580,"fail":0,"total":580,"error_pct":0.0,"avg_rt":5.78,"p90":6.94,"p95":7.51,"rc":{"200":580},"errors":"","concurrency":1},{"label":"Login_4","succ":688,"fail":11,"total":699,"error_pct":1.57,"avg_rt":19.27,"p90":23.12,"p95":25.05,"rc":{"302":688},"errors":"","concurrency":1},{"label":"Search User_3","succ":438,"fail":7,"total":445,"error_pct":1.57,"avg_rt":23.95,"p90":28.74,"p95":31.14,"rc":{"200":438},"errors":"","concurrency":10},{"label":"Logout_3","succ":547,"fail":16,"total":563,"error_pct":2.84,"avg_rt":29.84,"p90":35.81,"p95":38.79,"rc":{"200":547},"errors":"","concurrency":20},{"label":"Logout_4","succ":745,"fail":36,"total":781,"error_pct":4.61,"avg_rt":13.13,"p90":15.76,"p95":17.07,"rc":{"200":745},"errors":"","concurrency":20},{"label":"Load Dashboard_9","succ":981,"fail":31,"total":1012,"error_pct":3.06,"avg_rt":9.85,"p90":11.82,"p95":12.8,"rc":{"200":981},"errors":"","concurrency":50},{"label":"Submit Form_2","succ":323,"fail":7,"total":330,"error_pct":2.12,"avg_rt":6.66,"p90":7.99,"p95":8.66,"rc":{"200":323},"errors":"","concurrency":5},{"label":"Logout_5","succ":386,"fail":16,"total":402,"error_pct":3.98,"avg_rt":4.53,"p90":5.44,"p95":5.89,"rc":{"200":386},"errors":"","concurrency":5},{"label":"View Profile_6","succ":867,"fail":24,"total":891,"error_pct":2.69,"avg_rt":2.91,"p90":3.49,"p95":3.78,"rc":{"200":867},"errors":"","concurrency":5},{"label":"Login_5","succ":400,"fail":13,"total":413,"error_pct":3.15,"avg_rt":10.47,"p90":12.56,"p95":13.61,"rc":{"302":400},"errors":"","concurrency":100},{"label":"Run As Console_3","succ":125,"fail":5,"total":130,"error_pct":3.85,"avg_rt":1.4,"p90":1.68,"p95":1.82,"rc":{"200":125},"errors":"","concurrency":100},{"label":"Logout_6","succ":613,"fail":0,"total":613,"error_pct":0.0,"avg_rt":8.51,"p90":10.21,"p95":11.06,"rc":{"200":613},"errors":"","concurrency":20},{"label":"Load Dashboard_10","succ":47,"fail":2,"total":49,"error_pct":4.08,"avg_rt":21.92,"p90":26.3,"p95":28.5,"rc":{"200":47},"errors":"","concurrency":100},{"label":"Logout_7","succ":120,"fail":6,"total":126,"error_pct":4.76,"avg_rt":22.45,"p90":26.94,"p95":29.18,"rc":{"200":120},"errors":"","concurrency":1},{"label":"View Profile_7","succ":908,"fail":0,"total":908,"error_pct":0.0,"avg_rt":5.11,"p90":6.13,"p95":6.64,"rc":{"200":908},"errors":"","concurrency":1},{"label":"Login_6","succ":885,"fail":0,"total":885,"error_pct":0.0,"avg_rt":22.27,"p90":26.72,"p95":28.95,"rc":{"302":885},"errors":"","concurrency":50},{"label":"Logout_8","succ":154,"fail":2,"total":156,"error_pct":1.28,"avg_rt":0.92,"p90":1.1,"p95":1.2,"rc":{"200":154},"errors":"","concurrency":20},{"label":"Submit Form_3","succ":958,"fail":4,"total":962,"error_pct":0.42,"avg_rt":3.39,"p90":4.07,"p95":4.41,"rc":{"200":958},"errors":"","concurrency":100},{"label":"Submit Form_4","succ":357,"fail":9,"total":366,"error_pct":2.46,"avg_rt":26.66,"p90":31.99,"p95":34.66,"rc":{"200":357},"errors":"","concurrency":100},{"label":"Run As Console_4","succ":325,"fail":12,"total":337,"error_pct":3.56,"avg_rt":2.58,"p90":3.1,"p95":3.35,"rc":{"200":325},"errors":"","concurrency":1},{"label":"Load Dashboard","succ":675,"fail":32,"total":707,"error_pct":4.53,"avg_rt":16.6,"p90":19.92,"p95":21.58,"rc":{"200":675},"errors":"","concurrency":5}]}];
+
+let SLA = { avg_rt: 500, p95: 1000, error_pct: 5.0 };
+let activeTab = 'all';
+
+function slaVerdict(job) {
+  return job.avg_rt <= SLA.avg_rt && job.p95 <= SLA.p95 && job.error_pct <= SLA.error_pct;
+}
+
+function errClass(pct) {
+  if (pct >= 5) return 'err-pct-high';
+  if (pct >= 2) return 'err-pct-mid';
+  return '';
+}
+
+function rcPills(rc) {
+  return Object.entries(rc).map(([code, cnt]) => {
+    let cls = 'pill-2xx';
+    if (code.startsWith('3')) cls = 'pill-3xx';
+    else if (code.startsWith('4')) cls = 'pill-4xx';
+    else if (code.startsWith('5')) cls = 'pill-5xx';
+    return `<span class="pill ${cls}">${code}: ${cnt.toLocaleString()}</span>`;
+  }).join(' ');
+}
+
+function buildStatusPill(s) {
+  const m = { SUCCESS: 'pass', FAILURE: 'fail', UNKNOWN: 'unknown' };
+  const cls = m[s] || 'unknown';
+  return `<span class="pill pill-${cls}">${s}</span>`;
+}
+
+function renderCards() {
+  const jobs = ALL_JOBS;
+  const totalJobs = jobs.length;
+  const succJobs = jobs.filter(j => slaVerdict(j)).length;
+  const highErrJob = jobs.reduce((a, b) => b.error_pct > a.error_pct ? b : a);
+  const slowestTx = jobs.flatMap(j => j.labels).reduce((a, b) => b.avg_rt > a.avg_rt ? b : a);
+  const mostFailedTx = jobs.flatMap(j => j.labels).reduce((a, b) => b.error_pct > a.error_pct ? b : a);
+
+  document.getElementById('cards').innerHTML = `
+    <div class="card"><div class="label">Total Jobs</div><div class="value accent">${totalJobs}</div><div class="sub">&nbsp;</div></div>
+    <div class="card"><div class="label">SLA Pass</div><div class="value ${succJobs === totalJobs ? 'success' : 'warning'}">${succJobs}/${totalJobs}</div><div class="sub">&nbsp;</div></div>
+    <div class="card"><div class="label">Highest Error Rate
+      <span class="tt"><span class="info-icon">ⓘ</span><span class="tttext">${highErrJob.job}</span></span>
+    </div><div class="value ${highErrJob.error_pct >= 5 ? 'danger' : 'warning'}">${highErrJob.error_pct}%</div><div class="sub">${highErrJob.job}</div></div>
+    <div class="card"><div class="label">Slowest Tx (avg)
+      <span class="tt"><span class="info-icon">ⓘ</span><span class="tttext">${slowestTx.label}</span></span>
+    </div><div class="value warning">${slowestTx.avg_rt} ms</div><div class="sub">${slowestTx.label}</div></div>
+    <div class="card"><div class="label">Most Failed Tx
+      <span class="tt"><span class="info-icon">ⓘ</span><span class="tttext">${mostFailedTx.label} · ${mostFailedTx.error_pct}%</span></span>
+    </div><div class="value danger">${mostFailedTx.error_pct}%</div><div class="sub">${mostFailedTx.label}</div></div>
+  `;
+}
+
+function filteredJobs() {
+  if (activeTab === 'all') return ALL_JOBS;
+  if (activeTab === 'pass') return ALL_JOBS.filter(j => slaVerdict(j));
+  if (activeTab === 'fail') return ALL_JOBS.filter(j => !slaVerdict(j));
+  if (activeTab === 'peak') return [...ALL_JOBS].sort((a, b) => b.concurrency - a.concurrency);
+  return ALL_JOBS;
+}
+
+function renderTable() {
+  const jobs = filteredJobs();
+  const tbody = document.getElementById('job-tbody');
+  if (!jobs.length) { tbody.innerHTML = `<tr><td colspan="11" class="empty">No jobs found.</td></tr>`; return; }
+
+  tbody.innerHTML = jobs.map(job => {
+    const pass = slaVerdict(job);
+    const statusCls = job.build_status === 'SUCCESS' ? 'success' : job.build_status === 'FAILURE' ? 'failure' : 'unknown';
+    return `
+      <tr onclick="toggleExpand('${job.job}')" id="row-${job.job}">
+        <td><span class="status-dot ${statusCls}"></span>${job.job}</td>
+        <td>${buildStatusPill(job.build_status)}</td>
+        <td style="font-family:var(--mono)">${job.concurrency}</td>
+        <td style="font-family:var(--mono)">${job.avg_rt}</td>
+        <td style="font-family:var(--mono)">${job.p95}</td>
+        <td class="${errClass(job.error_pct)}" style="font-family:var(--mono)">${job.error_pct}%</td>
+        <td style="font-family:var(--mono)">${job.total.toLocaleString()}</td>
+        <td style="color:var(--success);font-family:var(--mono)">${job.succ.toLocaleString()}</td>
+        <td style="color:var(--danger);font-family:var(--mono)">${job.fail.toLocaleString()}</td>
+        <td><span class="pill ${pass ? 'pill-pass' : 'pill-fail'}">${pass ? '✅ PASS' : '❌ FAIL'}</span></td>
+      </tr>
+      <tr id="expand-${job.job}" class="expand-panel">
+        <td colspan="10">
+          <div class="expand-inner">
+            ${renderExpandPanel(job)}
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function renderExpandPanel(job) {
+  const pass = slaVerdict(job);
+  const breaches = [];
+  if (job.avg_rt > SLA.avg_rt) breaches.push(`Avg RT: ${job.avg_rt} ms > ${SLA.avg_rt} ms`);
+  if (job.p95 > SLA.p95) breaches.push(`P95: ${job.p95} ms > ${SLA.p95} ms`);
+  if (job.error_pct > SLA.error_pct) breaches.push(`Error%: ${job.error_pct}% > ${SLA.error_pct}%`);
+
+  const slaCard = `
+    <div class="sla-card">
+      <div class="sla-item ${job.avg_rt <= SLA.avg_rt ? 'pass' : 'fail'}">
+        <div class="metric">Avg RT SLA (≤${SLA.avg_rt}ms)</div>
+        <div class="val" style="color:${job.avg_rt <= SLA.avg_rt ? 'var(--success)' : 'var(--danger)'}">${job.avg_rt} ms</div>
+      </div>
+      <div class="sla-item ${job.p95 <= SLA.p95 ? 'pass' : 'fail'}">
+        <div class="metric">P95 SLA (≤${SLA.p95}ms)</div>
+        <div class="val" style="color:${job.p95 <= SLA.p95 ? 'var(--success)' : 'var(--danger)'}">${job.p95} ms</div>
+      </div>
+      <div class="sla-item ${job.error_pct <= SLA.error_pct ? 'pass' : 'fail'}">
+        <div class="metric">Error% SLA (≤${SLA.error_pct}%)</div>
+        <div class="val" style="color:${job.error_pct <= SLA.error_pct ? 'var(--success)' : 'var(--danger)'}">${job.error_pct}%</div>
+      </div>
+      <div class="sla-item ${pass ? 'pass' : 'fail'}" style="min-width:120px">
+        <div class="metric">Overall SLA</div>
+        <div class="val"><span class="pill ${pass ? 'pill-pass' : 'pill-fail'}">${pass ? '✅ PASS' : '❌ FAIL'}</span></div>
+        ${breaches.length ? `<div class="err-txt" style="margin-top:6px">${breaches.join('<br>')}</div>` : ''}
+      </div>
+    </div>`;
+
+  const txRows = [...job.labels].sort((a, b) => b.error_pct - a.error_pct).map(lb => `
+    <tr>
+      <td>${lb.label}</td>
+      <td style="font-family:var(--mono)">${lb.concurrency}</td>
+      <td style="font-family:var(--mono)">${lb.avg_rt}</td>
+      <td style="font-family:var(--mono)">${lb.p90}</td>
+      <td style="font-family:var(--mono)">${lb.p95}</td>
+      <td class="${errClass(lb.error_pct)}" style="font-family:var(--mono)">${lb.error_pct}%</td>
+      <td style="font-family:var(--mono)">${lb.total.toLocaleString()}</td>
+      <td>${rcPills(lb.rc)}</td>
+      <td class="err-txt">${lb.errors || '—'}</td>
+    </tr>`).join('');
+
+  return `
+    ${slaCard}
+    <table class="tx-table">
+      <thead><tr><th>Transaction</th><th>Concurrency</th><th>Avg RT (ms)</th><th>P90 (ms)</th><th>P95 (ms)</th><th>Error%</th><th>Total</th><th>Response Codes</th><th>Errors</th></tr></thead>
+      <tbody>${txRows}</tbody>
+    </table>`;
+}
+
+function toggleExpand(jobName) {
+  const panel = document.getElementById(`expand-${jobName}`);
+  const row = document.getElementById(`row-${jobName}`);
+  const isOpen = panel.classList.contains('open');
+  document.querySelectorAll('.expand-panel').forEach(p => p.classList.remove('open'));
+  document.querySelectorAll('tbody tr').forEach(r => r.classList.remove('expanded'));
+  if (!isOpen) {
+    panel.classList.add('open');
+    row.classList.add('expanded');
+  }
+}
+
+function setTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+  renderTable();
+}
+
+function applySLA() {
+  SLA.avg_rt = parseFloat(document.getElementById('sla-avgrt').value) || 500;
+  SLA.p95 = parseFloat(document.getElementById('sla-p95').value) || 1000;
+  SLA.error_pct = parseFloat(document.getElementById('sla-err').value) || 5.0;
+  renderCards();
+  renderTable();
+}
+
+document.getElementById('gen-time').textContent = 'Generated: ' + new Date().toLocaleString();
+renderCards();
+renderTable();
+</script>
+
+<div class="container">
+  <div id="cards" class="cards"></div>
+  <div class="sla-bar">
+    <strong style="color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em">SLA Thresholds</strong>
+    <div><label>Avg RT (ms)</label><input id="sla-avgrt" type="number" value="500"></div>
+    <div><label>P95 (ms)</label><input id="sla-p95" type="number" value="1000"></div>
+    <div><label>Error %</label><input id="sla-err" type="number" step="0.1" value="5.0"></div>
+    <button onclick="applySLA()">Apply</button>
+  </div>
+  <div class="tabs">
+    <div class="tab active" data-tab="all" onclick="setTab('all')">All Jobs</div>
+    <div class="tab" data-tab="pass" onclick="setTab('pass')">✅ Pass</div>
+    <div class="tab" data-tab="fail" onclick="setTab('fail')">❌ Fail</div>
+    <div class="tab" data-tab="peak" onclick="setTab('peak')">⚡ Peak Load</div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Job</th><th>Build</th><th>Concurrency</th><th>Avg RT (ms)</th><th>P95 (ms)</th><th>Error %</th><th>Total</th><th>✅ Pass</th><th>❌ Fail</th><th>SLA</th>
+        </tr>
+      </thead>
+      <tbody id="job-tbody"></tbody>
+    </table>
+  </div>
+</div>
+</body>
+</html>
